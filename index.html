@@ -187,6 +187,10 @@
           <input id="fdApiKey" type="text" placeholder="paste your X-Auth-Token">
         </div>
         <div>
+          <label>Proxy URL (from Netlify)</label>
+          <input id="fdProxyUrl" type="text" placeholder="https://your-site.netlify.app/.netlify/functions/fd-proxy">
+        </div>
+        <div>
           <label>Competition</label>
           <select id="fdComp">
             <option value="PL">Premier League</option>
@@ -203,9 +207,9 @@
             <option value="EC">Euros</option>
           </select>
         </div>
-        <div style="display:flex;align-items:flex-end;">
-          <button class="btn" style="margin-top:12px;width:100%;" onclick="fetchStats()">Fetch & fill stats</button>
-        </div>
+      </div>
+      <div style="display:flex;">
+        <button class="btn" onclick="fetchStats()">Fetch & fill stats</button>
       </div>
       <div class="legend">Uses the Home team / Away team names you enter just below. Matching is by name, so use the club's common name (e.g. "Arsenal", "Real Madrid").</div>
       <div id="fdStatus" style="margin-top:12px;font-size:12px;line-height:1.6;"></div>
@@ -437,24 +441,26 @@ function toast(msg){
   setTimeout(()=>t.classList.remove('show'),1800);
 }
 
-// ---------- football-data.org auto-fill ----------
-const FD_BASE = 'https://api.football-data.org/v4';
-
+// ---------- football-data.org auto-fill (via your Netlify proxy) ----------
 function fdStatus(msg, isError){
   const el = document.getElementById('fdStatus');
   el.style.color = isError ? 'var(--loss)' : 'var(--gold)';
   el.textContent = msg;
 }
 
-async function fdGet(path, token){
-  const res = await fetch(FD_BASE + path, { headers: { 'X-Auth-Token': token } });
+async function fdGet(path, token, proxyUrl){
+  const url = proxyUrl.replace(/\/$/, '') + '?path=' + encodeURIComponent(path);
+  const res = await fetch(url, { headers: { 'X-Auth-Token': token } });
+  let body;
+  try{ body = await res.json(); }catch(e){ body = null; }
   if(!res.ok){
+    const apiMsg = body && body.error ? (body.message || body.error) : null;
     if(res.status === 403 || res.status === 401) throw new Error('Invalid or unauthorized API key.');
     if(res.status === 429) throw new Error('Rate limit hit — wait a minute and try again.');
     if(res.status === 404) throw new Error('Not found.');
-    throw new Error('Request failed (status ' + res.status + ').');
+    throw new Error(apiMsg || ('Request failed (status ' + res.status + ').'));
   }
-  return res.json();
+  return body;
 }
 
 function findTeam(teams, query){
@@ -469,17 +475,22 @@ function findTeam(teams, query){
 
 async function fetchStats(){
   const token = document.getElementById('fdApiKey').value.trim();
+  const proxyUrl = document.getElementById('fdProxyUrl').value.trim();
   const comp = document.getElementById('fdComp').value;
   const homeQuery = document.getElementById('homeName').value;
   const awayQuery = document.getElementById('awayName').value;
 
   if(!token){ fdStatus('Paste your API key first.', true); return; }
-  // save key privately on this device for next time
-  try{ localStorage.setItem('edgeline-fd-key', token); }catch(e){}
+  if(!proxyUrl){ fdStatus('Paste your Netlify proxy URL first (see setup instructions).', true); return; }
+  // save privately on this device for next time
+  try{
+    localStorage.setItem('edgeline-fd-key', token);
+    localStorage.setItem('edgeline-fd-proxy', proxyUrl);
+  }catch(e){}
 
   fdStatus('Looking up teams…', false);
   try{
-    const teamsResp = await fdGet('/competitions/' + comp + '/teams', token);
+    const teamsResp = await fdGet('/competitions/' + comp + '/teams', token, proxyUrl);
     const teams = teamsResp.teams || [];
     const homeTeam = findTeam(teams, homeQuery);
     const awayTeam = findTeam(teams, awayQuery);
@@ -493,9 +504,9 @@ async function fetchStats(){
     fdStatus('Found both teams. Pulling recent form and league averages…', false);
 
     const [homeMatchesResp, awayMatchesResp, allMatchesResp] = await Promise.all([
-      fdGet('/teams/' + homeTeam.id + '/matches?status=FINISHED&limit=20', token),
-      fdGet('/teams/' + awayTeam.id + '/matches?status=FINISHED&limit=20', token),
-      fdGet('/competitions/' + comp + '/matches?status=FINISHED', token)
+      fdGet('/teams/' + homeTeam.id + '/matches?status=FINISHED&limit=20', token, proxyUrl),
+      fdGet('/teams/' + awayTeam.id + '/matches?status=FINISHED&limit=20', token, proxyUrl),
+      fdGet('/competitions/' + comp + '/matches?status=FINISHED', token, proxyUrl)
     ]);
 
     const homeHomeMatches = (homeMatchesResp.matches || []).filter(m => m.homeTeam.id === homeTeam.id);
@@ -528,14 +539,16 @@ async function fetchStats(){
 
     fdStatus('Filled from ' + homeHomeMatches.length + ' home games (' + homeTeam.name + ') and ' + awayAwayMatches.length + ' away games (' + awayTeam.name + '), plus ' + allMatches.length + ' league matches. Data may be delayed, not live.', false);
   }catch(err){
-    fdStatus('Could not fetch: ' + err.message + ' If this keeps happening, the browser environment here may be blocking the request — enter stats manually instead.', true);
+    fdStatus('Could not fetch: ' + err.message + ' Double-check your proxy URL is correct and the Netlify function deployed successfully.', true);
   }
 }
 
-(function loadFdKey(){
+(function loadFdSettings(){
   try{
-    const saved = localStorage.getItem('edgeline-fd-key');
-    if(saved) document.getElementById('fdApiKey').value = saved;
+    const savedKey = localStorage.getItem('edgeline-fd-key');
+    const savedProxy = localStorage.getItem('edgeline-fd-proxy');
+    if(savedKey) document.getElementById('fdApiKey').value = savedKey;
+    if(savedProxy) document.getElementById('fdProxyUrl').value = savedProxy;
   }catch(e){}
 })();
 
