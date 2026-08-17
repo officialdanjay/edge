@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Edge Line — Football Value Finder</title>
+<style>
+  :root{
+    --pitch:#12211a;
+    --pitch-2:#182c22;
+    --chalk:#f1ede2;
+    --chalk-dim:#b9c2ba;
+    --gold:#c9a24b;
+    --gold-dim:#8f7638;
+    --loss:#a33b2e;
+    --win:#4c8a68;
+    --amber:#c07a3a;
+    --line:rgba(241,237,226,0.12);
+    --line-strong:rgba(241,237,226,0.22);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--pitch);
+    color:var(--chalk);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    min-height:100vh;
+  }
+  .wrap{max-width:960px;margin:0 auto;padding:28px 20px 60px;}
+  .masthead{
+    display:flex;justify-content:space-between;align-items:flex-end;
+    border-bottom:2px solid var(--gold);
+    padding-bottom:14px;margin-bottom:16px;
+  }
+  .masthead h1{
+    font-size:26px;letter-spacing:0.06em;text-transform:uppercase;
+    font-weight:800;margin:0;
+  }
+  .masthead h1 span{color:var(--gold);}
+  .masthead .tag{
+    font-size:11px;letter-spacing:0.12em;text-transform:uppercase;
+    color:var(--chalk-dim);text-align:right;line-height:1.5;
+  }
+  .banner{
+    background:rgba(201,162,75,0.08);border:1px solid var(--gold-dim);border-radius:8px;
+    padding:12px 16px;margin-bottom:20px;font-size:12px;line-height:1.6;color:var(--chalk-dim);
+  }
+  .banner b{color:var(--gold);}
+  .tabs{display:flex;gap:2px;margin-bottom:20px;border:1px solid var(--line-strong);border-radius:8px;overflow:hidden;}
+  .tab{
+    flex:1;padding:12px 8px;text-align:center;cursor:pointer;
+    font-size:11px;letter-spacing:0.1em;text-transform:uppercase;font-weight:700;
+    background:var(--pitch-2);color:var(--chalk-dim);
+    transition:background .15s,color .15s;
+    border:none;font-family:inherit;
+  }
+  .tab.active{background:var(--gold);color:var(--pitch);}
+  .panel{display:none;}
+  .panel.active{display:block;}
+  .card{
+    background:var(--pitch-2);border:1px solid var(--line);border-radius:10px;
+    padding:20px;margin-bottom:16px;
+  }
+  .card h2{
+    font-size:12px;letter-spacing:0.12em;text-transform:uppercase;
+    color:var(--gold);margin:0 0 4px;font-weight:700;
+  }
+  .card .h2-sub{font-size:11px;color:var(--chalk-dim);margin-bottom:14px;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px;}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;}
+  .grid4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:12px;}
+  @media (max-width:640px){.grid2,.grid3,.grid4{grid-template-columns:1fr;}}
+  label{
+    display:block;font-size:10px;letter-spacing:0.08em;text-transform:uppercase;
+    color:var(--chalk-dim);margin-bottom:5px;margin-top:12px;
+  }
+  label:first-child{margin-top:0;}
+  input,select{
+    width:100%;background:var(--pitch);border:1px solid var(--line-strong);
+    color:var(--chalk);padding:9px 10px;border-radius:6px;font-size:14px;
+    font-family:inherit;
+  }
+  input:focus,select:focus{outline:2px solid var(--gold);outline-offset:1px;}
+  .btn{
+    background:var(--gold);color:var(--pitch);border:none;padding:11px 20px;
+    border-radius:6px;font-weight:700;font-size:12px;letter-spacing:0.08em;
+    text-transform:uppercase;cursor:pointer;margin-top:16px;
+  }
+  .btn:hover{background:#dab35c;}
+  .btn.secondary{background:transparent;color:var(--chalk-dim);border:1px solid var(--line-strong);}
+  .btn.danger{background:transparent;color:var(--loss);border:1px solid var(--loss);}
+  .divider{height:1px;background:var(--line);margin:18px 0;}
+  .result-row{
+    display:flex;align-items:center;gap:10px;padding:12px 10px;
+    border-bottom:1px solid var(--line);border-radius:6px;
+  }
+  .result-row.priority{background:rgba(201,162,75,0.08);border:1px solid var(--gold-dim);}
+  .result-row.caution{background:rgba(192,122,58,0.06);}
+  .result-row:last-child{border-bottom:none;}
+  .result-label-col{width:78px;}
+  .result-label{font-size:12px;font-weight:700;letter-spacing:0.04em;}
+  .zone-tag{font-size:9px;letter-spacing:0.06em;color:var(--chalk-dim);text-transform:uppercase;margin-top:2px;}
+  .gauge{flex:1;height:20px;background:var(--pitch);border-radius:4px;position:relative;overflow:hidden;}
+  .gauge-model{position:absolute;top:0;left:0;height:100%;background:var(--chalk-dim);opacity:0.35;}
+  .gauge-mark{position:absolute;top:0;bottom:0;width:2px;background:var(--gold);}
+  .result-pct{width:56px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums;color:var(--chalk-dim);}
+  .edge-tag{
+    width:110px;text-align:center;font-size:10px;font-weight:800;letter-spacing:0.04em;
+    text-transform:uppercase;padding:5px 6px;border-radius:4px;line-height:1.3;
+  }
+  .edge-priority{background:var(--gold);color:var(--pitch);}
+  .edge-caution{background:transparent;color:var(--amber);border:1px solid var(--amber);}
+  .edge-none{background:transparent;color:var(--chalk-dim);border:1px solid var(--line-strong);}
+  .best-odds{width:60px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums;}
+  .movement{width:70px;text-align:right;font-size:10px;font-variant-numeric:tabular-nums;}
+  .legend{font-size:10px;color:var(--chalk-dim);margin-top:10px;letter-spacing:0.02em;line-height:1.6;}
+  .legend span{color:var(--gold);}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  th{
+    text-align:left;font-size:10px;letter-spacing:0.08em;text-transform:uppercase;
+    color:var(--chalk-dim);font-weight:600;padding:8px 6px;border-bottom:1px solid var(--line-strong);
+  }
+  td{padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:middle;}
+  td.num{font-variant-numeric:tabular-nums;text-align:right;}
+  .pill{
+    font-size:10px;font-weight:700;padding:3px 8px;border-radius:10px;
+    text-transform:uppercase;letter-spacing:0.04em;display:inline-block;
+  }
+  .stat-row{display:flex;flex-wrap:wrap;gap:0;border-bottom:1px solid var(--line-strong);margin-bottom:18px;}
+  .stat{flex:1;min-width:110px;padding:6px 14px 14px 0;}
+  .stat .n{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;}
+  .stat .l{font-size:10px;letter-spacing:0.08em;text-transform:uppercase;color:var(--chalk-dim);margin-top:2px;}
+  .pos{color:var(--win);}
+  .neg{color:var(--loss);}
+  .empty{text-align:center;padding:40px 20px;color:var(--chalk-dim);font-size:13px;}
+  .icon-btn{background:none;border:none;color:var(--chalk-dim);cursor:pointer;font-size:14px;padding:2px 6px;}
+  .icon-btn:hover{color:var(--loss);}
+  .note{font-size:11px;color:var(--chalk-dim);line-height:1.6;margin-top:14px;padding-top:14px;border-top:1px solid var(--line);}
+  .kelly-out{background:var(--pitch);border:1px solid var(--line-strong);border-radius:8px;padding:16px;margin-top:16px;}
+  .kelly-out .big{font-size:28px;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums;}
+  .kelly-out .sub{font-size:11px;color:var(--chalk-dim);margin-top:4px;}
+  .toast{
+    position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+    background:var(--gold);color:var(--pitch);padding:10px 18px;border-radius:6px;
+    font-size:12px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s;
+  }
+  .toast.show{opacity:1;}
+  .type-badge{font-size:9px;padding:2px 6px;border-radius:4px;letter-spacing:0.04em;text-transform:uppercase;font-weight:700;}
+  .type-Favorite{background:rgba(192,122,58,0.15);color:var(--amber);}
+  .type-Draw{background:rgba(201,162,75,0.15);color:var(--gold);}
+  .type-Underdog{background:rgba(76,138,104,0.15);color:var(--win);}
+  .type-Other{background:rgba(241,237,226,0.1);color:var(--chalk-dim);}
+  .breakdown-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:8px;}
+  @media (max-width:640px){.breakdown-grid{grid-template-columns:1fr;}}
+  .bkd-card{background:var(--pitch);border:1px solid var(--line);border-radius:8px;padding:14px;}
+  .bkd-card h3{margin:0 0 8px;font-size:11px;letter-spacing:0.06em;text-transform:uppercase;}
+  .bkd-card .row{display:flex;justify-content:space-between;font-size:11px;padding:3px 0;color:var(--chalk-dim);}
+  .bkd-card .row b{color:var(--chalk);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="masthead">
+    <h1>Edge<span>Line</span></h1>
+    <div class="tag">Football value analysis<br>Sportybet · Bet365</div>
+  </div>
+
+  <div class="banner">
+    <b>Singles only, built around the favorite-longshot bias.</b> Public money skews toward favorites, so bookmakers can shorten favorite prices below fair value and still balance their book. That means value tends to sit on draws and underdogs, not the shortened favorite — and combining bets into accumulators multiplies the bookmaker's margin against you. This tool doesn't support building multis, on purpose.
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="analyzer">Match Analyzer</button>
+    <button class="tab" data-tab="staking">Staking</button>
+    <button class="tab" data-tab="log">Bet Log</button>
+  </div>
+
+  <!-- ANALYZER -->
+  <div class="panel active" id="panel-analyzer">
+    <div class="card">
+      <h2>Auto-Fill from football-data.org</h2>
+      <div class="h2-sub">Optional. Only covers this API's free-tier competitions (major European leagues + WC/Euros). If a team isn't found there, fill the form below manually instead.</div>
+      <div class="grid3">
+        <div>
+          <label>Your API key</label>
+          <input id="fdApiKey" type="text" placeholder="paste your X-Auth-Token">
+        </div>
+        <div>
+          <label>Competition</label>
+          <select id="fdComp">
+            <option value="PL">Premier League</option>
+            <option value="PD">La Liga</option>
+            <option value="BL1">Bundesliga</option>
+            <option value="SA">Serie A</option>
+            <option value="FL1">Ligue 1</option>
+            <option value="DED">Eredivisie</option>
+            <option value="PPL">Primeira Liga</option>
+            <option value="ELC">Championship</option>
+            <option value="BSA">Brazil Série A</option>
+            <option value="CL">Champions League</option>
+            <option value="WC">World Cup</option>
+            <option value="EC">Euros</option>
+          </select>
+        </div>
+        <div style="display:flex;align-items:flex-end;">
+          <button class="btn" style="margin-top:12px;width:100%;" onclick="fetchStats()">Fetch & fill stats</button>
+        </div>
+      </div>
+      <div class="legend">Uses the Home team / Away team names you enter just below. Matching is by name, so use the club's common name (e.g. "Arsenal", "Real Madrid").</div>
+      <div id="fdStatus" style="margin-top:12px;font-size:12px;line-height:1.6;"></div>
+    </div>
+
+    <div class="card">
+      <h2>Team Form Input</h2>
+      <div class="grid2">
+        <div>
+          <label>Home team name</label>
+          <input id="homeName" value="Home Team">
+          <label>Avg goals scored (home games)</label>
+          <input id="homeScored" type="number" step="0.01" value="1.6">
+          <label>Avg goals conceded (home games)</label>
+          <input id="homeConceded" type="number" step="0.01" value="1.1">
+        </div>
+        <div>
+          <label>Away team name</label>
+          <input id="awayName" value="Away Team">
+          <label>Avg goals scored (away games)</label>
+          <input id="awayScored" type="number" step="0.01" value="1.2">
+          <label>Avg goals conceded (away games)</label>
+          <input id="awayConceded" type="number" step="0.01" value="1.4">
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="grid2">
+        <div>
+          <label>League avg goals scored by home teams</label>
+          <input id="leagueHome" type="number" step="0.01" value="1.5">
+        </div>
+        <div>
+          <label>League avg goals scored by away teams</label>
+          <input id="leagueAway" type="number" step="0.01" value="1.2">
+        </div>
+      </div>
+      <div class="legend">Use each team's last 6–10 matches. Defaults shown are typical top-5-league averages — replace with your league's actuals.</div>
+    </div>
+
+    <div class="card">
+      <h2>Line Movement (optional)</h2>
+      <div class="h2-sub">Enter the odds you saw when the market first opened, if you caught it early. Lets EdgeLine flag when a price has already moved — meaning the value may be gone by the time you act.</div>
+      <div class="grid3">
+        <div><label>Opening: Home</label><input id="openHome" type="number" step="0.01" placeholder="e.g. 2.30"></div>
+        <div><label>Opening: Draw</label><input id="openDraw" type="number" step="0.01" placeholder="e.g. 3.20"></div>
+        <div><label>Opening: Away</label><input id="openAway" type="number" step="0.01" placeholder="e.g. 3.40"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Odds Input</h2>
+      <div class="grid3">
+        <div></div>
+        <div style="text-align:center;font-size:10px;letter-spacing:0.08em;text-transform:uppercase;color:var(--chalk-dim);">Sportybet</div>
+        <div style="text-align:center;font-size:10px;letter-spacing:0.08em;text-transform:uppercase;color:var(--chalk-dim);">Bet365</div>
+      </div>
+      <div class="grid3" style="align-items:center;margin-top:8px;">
+        <label style="margin:0;">Home win</label>
+        <input id="sbHome" type="number" step="0.01" value="2.10">
+        <input id="b3Home" type="number" step="0.01" value="2.05">
+      </div>
+      <div class="grid3" style="align-items:center;margin-top:8px;">
+        <label style="margin:0;">Draw</label>
+        <input id="sbDraw" type="number" step="0.01" value="3.30">
+        <input id="b3Draw" type="number" step="0.01" value="3.40">
+      </div>
+      <div class="grid3" style="align-items:center;margin-top:8px;">
+        <label style="margin:0;">Away win</label>
+        <input id="sbAway" type="number" step="0.01" value="3.60">
+        <input id="b3Away" type="number" step="0.01" value="3.70">
+      </div>
+      <div class="divider"></div>
+      <div class="grid3" style="align-items:center;">
+        <label style="margin:0;">Over 2.5</label>
+        <input id="sbOver" type="number" step="0.01" value="1.95">
+        <input id="b3Over" type="number" step="0.01" value="1.90">
+      </div>
+      <div class="grid3" style="align-items:center;margin-top:8px;">
+        <label style="margin:0;">Under 2.5</label>
+        <input id="sbUnder" type="number" step="0.01" value="1.85">
+        <input id="b3Under" type="number" step="0.01" value="1.90">
+      </div>
+      <button class="btn" onclick="runAnalysis()">Run analysis</button>
+    </div>
+
+    <div class="card" id="resultsCard" style="display:none;">
+      <h2>1X2 — Model vs Market</h2>
+      <div class="h2-sub">Draws and underdogs are highlighted as priority — that's where the favorite-longshot bias tends to leave value. Favorites showing "edge" are flagged for caution instead, since short prices are the least reliable place to find real value.</div>
+      <div id="resultsHDA"></div>
+      <div class="divider"></div>
+      <h2>Over / Under 2.5 Goals</h2>
+      <div id="resultsOU"></div>
+      <div class="legend">Bar shows your model's probability. <span>Gold tick</span> marks the best bookmaker's implied probability after removing their margin.</div>
+      <div class="note">This model estimates probability from scoring form — it does not know injuries, suspensions, or motivation. A flagged edge is worth a closer look, not a certainty. Nothing here guarantees a win on any single bet.</div>
+    </div>
+  </div>
+
+  <!-- STAKING -->
+  <div class="panel" id="panel-staking">
+    <div class="card">
+      <h2>Bankroll</h2>
+      <label>Total bankroll you're comfortable risking</label>
+      <input id="bankroll" type="number" step="1" value="10000">
+    </div>
+
+    <div class="card">
+      <h2>Flat Stake (recommended default)</h2>
+      <div class="h2-sub">Fixed percentage of bankroll per single bet, win or lose. Simpler than Kelly, harder to get wrong, and keeps every stake singles-sized rather than multi-sized.</div>
+      <div id="flatStakes"></div>
+    </div>
+
+    <div class="card">
+      <h2>Kelly Stake Calculator (advanced, optional)</h2>
+      <div class="h2-sub">Only use this if you genuinely trust your probability estimate — Kelly punishes overconfident inputs hard. When in doubt, use flat staking above instead.</div>
+      <div class="grid3">
+        <div>
+          <label>Your model probability (%)</label>
+          <input id="kellyProb" type="number" step="0.1" value="34">
+        </div>
+        <div>
+          <label>Decimal odds taken</label>
+          <input id="kellyOdds" type="number" step="0.01" value="3.30">
+        </div>
+        <div>
+          <label>Kelly fraction</label>
+          <select id="kellyFraction">
+            <option value="1">Full Kelly</option>
+            <option value="0.5">Half Kelly</option>
+            <option value="0.25" selected>Quarter Kelly (recommended)</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn secondary" onclick="calcKelly()">Calculate stake</button>
+      <div class="kelly-out" id="kellyOut" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- LOG -->
+  <div class="panel" id="panel-log">
+    <div class="card">
+      <h2>Log a Bet</h2>
+      <div class="h2-sub">Singles only — that's the whole point of this tool. Classify each bet's type so the breakdown below can show you where your real edge lives.</div>
+      <div class="grid4">
+        <div>
+          <label>Match</label>
+          <input id="logMatch" placeholder="Home vs Away">
+        </div>
+        <div>
+          <label>Selection</label>
+          <input id="logSelection" placeholder="e.g. Draw">
+        </div>
+        <div>
+          <label>Type</label>
+          <select id="logType">
+            <option>Favorite</option>
+            <option selected>Draw</option>
+            <option>Underdog</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div>
+          <label>Bookmaker</label>
+          <select id="logBook">
+            <option>Sportybet</option>
+            <option>Bet365</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid3">
+        <div>
+          <label>Odds taken</label>
+          <input id="logOdds" type="number" step="0.01" placeholder="3.30">
+        </div>
+        <div>
+          <label>Stake</label>
+          <input id="logStake" type="number" step="1" placeholder="100">
+        </div>
+        <div>
+          <label>Closing odds (optional, fill later)</label>
+          <input id="logClosing" type="number" step="0.01" placeholder="2.95">
+        </div>
+      </div>
+      <button class="btn" onclick="addBet()">Add to log</button>
+    </div>
+
+    <div class="card">
+      <h2>Performance</h2>
+      <div class="stat-row" id="statRow"></div>
+      <div id="logTableWrap">
+        <table>
+          <thead>
+            <tr><th>Match</th><th>Selection</th><th>Type</th><th>Book</th><th class="num">Odds</th><th class="num">Stake</th><th class="num">CLV</th><th>Result</th><th></th></tr>
+          </thead>
+          <tbody id="logBody"></tbody>
+        </table>
+        <div class="empty" id="logEmpty">No bets logged yet. Add one above once you place it.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Edge Breakdown by Type</h2>
+      <div class="h2-sub">This is the real test of the theory: if the strategy is working, Draw and Underdog rows should show better ROI/CLV than Favorite over time.</div>
+      <div class="breakdown-grid" id="breakdownGrid"></div>
+      <button class="btn danger" onclick="resetLog()" style="margin-top:18px;">Clear all logged bets</button>
+    </div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ---------- tabs ----------
+document.querySelectorAll('.tab').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-'+btn.dataset.tab).classList.add('active');
+    if(btn.dataset.tab==='log') renderLog();
+    if(btn.dataset.tab==='staking') renderFlatStakes();
+  });
+});
+
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),1800);
+}
+
+// ---------- football-data.org auto-fill ----------
+const FD_BASE = 'https://api.football-data.org/v4';
+
+function fdStatus(msg, isError){
+  const el = document.getElementById('fdStatus');
+  el.style.color = isError ? 'var(--loss)' : 'var(--gold)';
+  el.textContent = msg;
+}
+
+async function fdGet(path, token){
+  const res = await fetch(FD_BASE + path, { headers: { 'X-Auth-Token': token } });
+  if(!res.ok){
+    if(res.status === 403 || res.status === 401) throw new Error('Invalid or unauthorized API key.');
+    if(res.status === 429) throw new Error('Rate limit hit — wait a minute and try again.');
+    if(res.status === 404) throw new Error('Not found.');
+    throw new Error('Request failed (status ' + res.status + ').');
+  }
+  return res.json();
+}
+
+function findTeam(teams, query){
+  const q = query.trim().toLowerCase();
+  if(!q) return null;
+  return teams.find(t =>
+    (t.name && t.name.toLowerCase().includes(q)) ||
+    (t.shortName && t.shortName.toLowerCase().includes(q)) ||
+    (t.tla && t.tla.toLowerCase() === q)
+  ) || null;
+}
+
+async function fetchStats(){
+  const token = document.getElementById('fdApiKey').value.trim();
+  const comp = document.getElementById('fdComp').value;
+  const homeQuery = document.getElementById('homeName').value;
+  const awayQuery = document.getElementById('awayName').value;
+
+  if(!token){ fdStatus('Paste your API key first.', true); return; }
+  // save key privately on this device for next time
+  try{ localStorage.setItem('edgeline-fd-key', token); }catch(e){}
+
+  fdStatus('Looking up teams…', false);
+  try{
+    const teamsResp = await fdGet('/competitions/' + comp + '/teams', token);
+    const teams = teamsResp.teams || [];
+    const homeTeam = findTeam(teams, homeQuery);
+    const awayTeam = findTeam(teams, awayQuery);
+
+    if(!homeTeam || !awayTeam){
+      const missing = [!homeTeam ? homeQuery : null, !awayTeam ? awayQuery : null].filter(Boolean).join(' and ');
+      fdStatus('No data for fixture — "' + missing + '" not found in this competition on the free tier. Enter stats manually instead.', true);
+      return;
+    }
+
+    fdStatus('Found both teams. Pulling recent form and league averages…', false);
+
+    const [homeMatchesResp, awayMatchesResp, allMatchesResp] = await Promise.all([
+      fdGet('/teams/' + homeTeam.id + '/matches?status=FINISHED&limit=20', token),
+      fdGet('/teams/' + awayTeam.id + '/matches?status=FINISHED&limit=20', token),
+      fdGet('/competitions/' + comp + '/matches?status=FINISHED', token)
+    ]);
+
+    const homeHomeMatches = (homeMatchesResp.matches || []).filter(m => m.homeTeam.id === homeTeam.id);
+    const awayAwayMatches = (awayMatchesResp.matches || []).filter(m => m.awayTeam.id === awayTeam.id);
+
+    if(homeHomeMatches.length < 3 || awayAwayMatches.length < 3){
+      fdStatus('No data for fixture — not enough finished home/away matches yet this season for a reliable read. Enter stats manually instead.', true);
+      return;
+    }
+
+    const avg = (arr, fn) => arr.reduce((s, x) => s + fn(x), 0) / arr.length;
+
+    const homeScored = avg(homeHomeMatches, m => m.score.fullTime.home ?? 0);
+    const homeConceded = avg(homeHomeMatches, m => m.score.fullTime.away ?? 0);
+    const awayScored = avg(awayAwayMatches, m => m.score.fullTime.away ?? 0);
+    const awayConceded = avg(awayAwayMatches, m => m.score.fullTime.home ?? 0);
+
+    const allMatches = (allMatchesResp.matches || []).filter(m => m.score.fullTime.home !== null);
+    const leagueHomeAvg = avg(allMatches, m => m.score.fullTime.home ?? 0);
+    const leagueAwayAvg = avg(allMatches, m => m.score.fullTime.away ?? 0);
+
+    document.getElementById('homeName').value = homeTeam.name;
+    document.getElementById('awayName').value = awayTeam.name;
+    document.getElementById('homeScored').value = homeScored.toFixed(2);
+    document.getElementById('homeConceded').value = homeConceded.toFixed(2);
+    document.getElementById('awayScored').value = awayScored.toFixed(2);
+    document.getElementById('awayConceded').value = awayConceded.toFixed(2);
+    document.getElementById('leagueHome').value = leagueHomeAvg.toFixed(2);
+    document.getElementById('leagueAway').value = leagueAwayAvg.toFixed(2);
+
+    fdStatus('Filled from ' + homeHomeMatches.length + ' home games (' + homeTeam.name + ') and ' + awayAwayMatches.length + ' away games (' + awayTeam.name + '), plus ' + allMatches.length + ' league matches. Data may be delayed, not live.', false);
+  }catch(err){
+    fdStatus('Could not fetch: ' + err.message + ' If this keeps happening, the browser environment here may be blocking the request — enter stats manually instead.', true);
+  }
+}
+
+(function loadFdKey(){
+  try{
+    const saved = localStorage.getItem('edgeline-fd-key');
+    if(saved) document.getElementById('fdApiKey').value = saved;
+  }catch(e){}
+})();
+
+// ---------- poisson model ----------
+function factorial(n){let r=1;for(let i=2;i<=n;i++)r*=i;return r;}
+function poissonP(k,lambda){return Math.exp(-lambda)*Math.pow(lambda,k)/factorial(k);}
+
+function runAnalysis(){
+  const homeScored=parseFloat(document.getElementById('homeScored').value)||0;
+  const homeConceded=parseFloat(document.getElementById('homeConceded').value)||0;
+  const awayScored=parseFloat(document.getElementById('awayScored').value)||0;
+  const awayConceded=parseFloat(document.getElementById('awayConceded').value)||0;
+  const leagueHome=parseFloat(document.getElementById('leagueHome').value)||1.5;
+  const leagueAway=parseFloat(document.getElementById('leagueAway').value)||1.2;
+
+  const homeAttack=homeScored/leagueHome;
+  const homeDefense=homeConceded/leagueAway;
+  const awayAttack=awayScored/leagueAway;
+  const awayDefense=awayConceded/leagueHome;
+
+  const homeExp=homeAttack*awayDefense*leagueHome;
+  const awayExp=awayAttack*homeDefense*leagueAway;
+
+  let pHome=0,pDraw=0,pAway=0,pOver=0,pUnder=0;
+  for(let i=0;i<=8;i++){
+    for(let j=0;j<=8;j++){
+      const p=poissonP(i,homeExp)*poissonP(j,awayExp);
+      if(i>j) pHome+=p; else if(i===j) pDraw+=p; else pAway+=p;
+      if(i+j>2.5) pOver+=p; else pUnder+=p;
+    }
+  }
+  const total=pHome+pDraw+pAway;
+  pHome/=total; pDraw/=total; pAway/=total;
+  const totalOU=pOver+pUnder;
+  pOver/=totalOU; pUnder/=totalOU;
+
+  const sbHome=parseFloat(document.getElementById('sbHome').value);
+  const sbDraw=parseFloat(document.getElementById('sbDraw').value);
+  const sbAway=parseFloat(document.getElementById('sbAway').value);
+  const b3Home=parseFloat(document.getElementById('b3Home').value);
+  const b3Draw=parseFloat(document.getElementById('b3Draw').value);
+  const b3Away=parseFloat(document.getElementById('b3Away').value);
+  const sbOver=parseFloat(document.getElementById('sbOver').value);
+  const sbUnder=parseFloat(document.getElementById('sbUnder').value);
+  const b3Over=parseFloat(document.getElementById('b3Over').value);
+  const b3Under=parseFloat(document.getElementById('b3Under').value);
+
+  const openHome=parseFloat(document.getElementById('openHome').value)||null;
+  const openDraw=parseFloat(document.getElementById('openDraw').value)||null;
+  const openAway=parseFloat(document.getElementById('openAway').value)||null;
+
+  const hda=buildMarket([
+    {label:'HOME',zone:'Favorite-check',model:pHome,sb:sbHome,b3:b3Home,opening:openHome},
+    {label:'DRAW',zone:'Draw',model:pDraw,sb:sbDraw,b3:b3Draw,opening:openDraw},
+    {label:'AWAY',zone:'Favorite-check',model:pAway,sb:sbAway,b3:b3Away,opening:openAway},
+  ]);
+  const ou=buildMarket([
+    {label:'OVER 2.5',zone:'Neutral',model:pOver,sb:sbOver,b3:b3Over,opening:null},
+    {label:'UNDER 2.5',zone:'Neutral',model:pUnder,sb:sbUnder,b3:b3Under,opening:null},
+  ]);
+
+  document.getElementById('resultsHDA').innerHTML=renderMarketRows(hda);
+  document.getElementById('resultsOU').innerHTML=renderMarketRows(ou);
+  document.getElementById('resultsCard').style.display='block';
+  document.getElementById('resultsCard').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+function buildMarket(rows){
+  const withImplied=rows.map(r=>{
+    const bestOdds=Math.max(r.sb,r.b3);
+    const bestBook=r.sb>=r.b3?'Sportybet':'Bet365';
+    return {...r,bestOdds,bestBook,implied:1/bestOdds};
+  });
+  const sumImplied=withImplied.reduce((s,r)=>s+r.implied,0);
+  return withImplied.map(r=>({...r,fairImplied:r.implied/sumImplied}));
+}
+
+function renderMarketRows(rows){
+  return rows.map(r=>{
+    const modelPct=(r.model*100).toFixed(1);
+    const impliedPct=(r.fairImplied*100).toFixed(1);
+    const edge=(r.model-r.fairImplied)*100;
+    const isValue=edge>2;
+    const barWidth=Math.min(100,r.model*100);
+    const markPos=Math.min(100,r.fairImplied*100);
+
+    // classify favorite vs underdog based on fair implied probability
+    let zoneLabel;
+    if(r.label==='DRAW') zoneLabel='DRAW';
+    else if(r.zone==='Neutral') zoneLabel='GOALS MKT';
+    else zoneLabel = r.fairImplied>0.5 ? 'FAVORITE' : 'UNDERDOG';
+
+    const isBiasZone = zoneLabel==='DRAW' || zoneLabel==='UNDERDOG';
+    let rowClass='', tagClass='edge-none', tagText='no edge';
+    if(isValue && isBiasZone){ rowClass='priority'; tagClass='edge-priority'; tagText='priority edge +'+edge.toFixed(1)+'%'; }
+    else if(isValue && !isBiasZone){ rowClass='caution'; tagClass='edge-caution'; tagText='favorite — caution +'+edge.toFixed(1)+'%'; }
+
+    let moveHtml='<div class="movement">—</div>';
+    if(r.opening){
+      const move=((r.bestOdds-r.opening)/r.opening)*100;
+      const moveStr=(move>=0?'+':'')+move.toFixed(1)+'%';
+      const moveColor = move<=-4 ? 'var(--loss)' : (move>=4?'var(--win)':'var(--chalk-dim)');
+      moveHtml=`<div class="movement" style="color:${moveColor}" title="Odds moved from ${r.opening.toFixed(2)} to ${r.bestOdds.toFixed(2)}">${moveStr}</div>`;
+    }
+
+    return `
+    <div class="result-row ${rowClass}">
+      <div class="result-label-col">
+        <div class="result-label">${r.label}</div>
+        <div class="zone-tag">${zoneLabel}</div>
+      </div>
+      <div class="gauge">
+        <div class="gauge-model" style="width:${barWidth}%;"></div>
+        <div class="gauge-mark" style="left:${markPos}%;"></div>
+      </div>
+      <div class="result-pct">${modelPct}%</div>
+      <div class="best-odds">${r.bestOdds.toFixed(2)}</div>
+      ${moveHtml}
+      <div class="edge-tag ${tagClass}">${tagText}</div>
+    </div>`;
+  }).join('');
+}
+
+// ---------- kelly ----------
+function calcKelly(){
+  const p=parseFloat(document.getElementById('kellyProb').value)/100;
+  const odds=parseFloat(document.getElementById('kellyOdds').value);
+  const frac=parseFloat(document.getElementById('kellyFraction').value);
+  const bankroll=parseFloat(document.getElementById('bankroll').value)||0;
+  const b=odds-1;
+  const q=1-p;
+  let kellyPct=((b*p-q)/b);
+  const out=document.getElementById('kellyOut');
+  out.style.display='block';
+  if(kellyPct<=0){
+    out.innerHTML=`<div class="big neg">No stake</div><div class="sub">Your inputs imply no edge at these odds — Kelly recommends staking nothing on this bet.</div>`;
+    return;
+  }
+  kellyPct*=frac;
+  const stake=bankroll*kellyPct;
+  out.innerHTML=`<div class="big">${stake.toFixed(0)}</div><div class="sub">${(kellyPct*100).toFixed(2)}% of bankroll, at ${frac==1?'full':frac==0.5?'half':'quarter'} Kelly</div>`;
+}
+
+function renderFlatStakes(){
+  const bankroll=parseFloat(document.getElementById('bankroll').value)||0;
+  const rows=[1,2,3].map(pct=>`<div class="result-row"><div class="result-label" style="width:40px;">${pct}%</div><div style="flex:1;"></div><div class="result-pct" style="width:auto;font-size:14px;color:var(--chalk);">${(bankroll*pct/100).toFixed(0)}</div></div>`).join('');
+  document.getElementById('flatStakes').innerHTML=rows;
+}
+document.getElementById('bankroll').addEventListener('input',renderFlatStakes);
+
+// ---------- bet log (persistent) ----------
+let betsCache=[];
+
+async function loadBets(){
+  try{
+    const raw=localStorage.getItem('edgeline-bets-v2');
+    betsCache=raw?JSON.parse(raw):[];
+  }catch(e){
+    betsCache=[];
+  }
+}
+
+async function saveBets(){
+  try{
+    localStorage.setItem('edgeline-bets-v2',JSON.stringify(betsCache));
+  }catch(e){
+    toast('Could not save — try again');
+  }
+}
+
+async function addBet(){
+  const match=document.getElementById('logMatch').value.trim();
+  const selection=document.getElementById('logSelection').value.trim();
+  const type=document.getElementById('logType').value;
+  const book=document.getElementById('logBook').value;
+  const odds=parseFloat(document.getElementById('logOdds').value);
+  const stake=parseFloat(document.getElementById('logStake').value);
+  const closing=parseFloat(document.getElementById('logClosing').value)||null;
+  if(!match||!odds||!stake){ toast('Fill in match, odds and stake'); return; }
+  betsCache.push({
+    id:Date.now(),
+    match,selection,type,book,odds,stake,closing,
+    result:'Pending'
+  });
+  await saveBets();
+  ['logMatch','logSelection','logOdds','logStake','logClosing'].forEach(id=>document.getElementById(id).value='');
+  toast('Bet logged');
+  renderLog();
+}
+
+async function updateResult(id,result){
+  const bet=betsCache.find(b=>b.id===id);
+  if(bet) bet.result=result;
+  await saveBets();
+  renderLog();
+}
+
+async function deleteBet(id){
+  betsCache=betsCache.filter(b=>b.id!==id);
+  await saveBets();
+  renderLog();
+}
+
+async function resetLog(){
+  if(!confirm('Delete all logged bets? This cannot be undone.')) return;
+  betsCache=[];
+  await saveBets();
+  renderLog();
+  toast('Log cleared');
+}
+
+function clv(bet){
+  if(!bet.closing) return null;
+  return ((bet.odds/bet.closing)-1)*100;
+}
+
+function renderLog(){
+  const body=document.getElementById('logBody');
+  const empty=document.getElementById('logEmpty');
+  if(betsCache.length===0){
+    body.innerHTML='';
+    empty.style.display='block';
+  }else{
+    empty.style.display='none';
+    body.innerHTML=betsCache.slice().reverse().map(b=>{
+      const c=clv(b);
+      const cStr=c===null?'—':(c>=0?'+':'')+c.toFixed(1)+'%';
+      const cClass=c===null?'':(c>=0?'pos':'neg');
+      return `<tr>
+        <td>${b.match}</td>
+        <td>${b.selection||'—'}</td>
+        <td><span class="type-badge type-${b.type}">${b.type}</span></td>
+        <td>${b.book}</td>
+        <td class="num">${b.odds.toFixed(2)}</td>
+        <td class="num">${b.stake}</td>
+        <td class="num ${cClass}">${cStr}</td>
+        <td>
+          <select onchange="updateResult(${b.id},this.value)" style="width:auto;padding:4px 6px;font-size:11px;">
+            <option ${b.result==='Pending'?'selected':''}>Pending</option>
+            <option ${b.result==='Won'?'selected':''}>Won</option>
+            <option ${b.result==='Lost'?'selected':''}>Lost</option>
+            <option ${b.result==='Void'?'selected':''}>Void</option>
+          </select>
+        </td>
+        <td><button class="icon-btn" onclick="deleteBet(${b.id})" title="Delete">✕</button></td>
+      </tr>`;
+    }).join('');
+  }
+  renderStats();
+  renderBreakdown();
+}
+
+function statsFor(list){
+  const settled=list.filter(b=>b.result==='Won'||b.result==='Lost');
+  const totalStaked=list.filter(b=>b.result!=='Void').reduce((s,b)=>s+b.stake,0);
+  const profit=list.reduce((s,b)=>{
+    if(b.result==='Won') return s+b.stake*(b.odds-1);
+    if(b.result==='Lost') return s-b.stake;
+    return s;
+  },0);
+  const roi=totalStaked>0?(profit/totalStaked*100):0;
+  const wins=list.filter(b=>b.result==='Won').length;
+  const winRate=settled.length>0?(wins/settled.length*100):0;
+  const withClv=list.filter(b=>b.closing);
+  const avgClv=withClv.length>0?withClv.reduce((s,b)=>s+clv(b),0)/withClv.length:null;
+  return {count:list.length,settled:settled.length,winRate,profit,roi,avgClv,totalStaked};
+}
+
+function renderStats(){
+  const s=statsFor(betsCache);
+  document.getElementById('statRow').innerHTML=`
+    <div class="stat"><div class="n">${s.count}</div><div class="l">Bets logged</div></div>
+    <div class="stat"><div class="n">${s.settled>0?s.winRate.toFixed(0)+'%':'—'}</div><div class="l">Win rate</div></div>
+    <div class="stat"><div class="n ${s.profit>=0?'pos':'neg'}">${s.profit>=0?'+':''}${s.profit.toFixed(0)}</div><div class="l">Profit / loss</div></div>
+    <div class="stat"><div class="n ${s.roi>=0?'pos':'neg'}">${s.totalStaked>0?(s.roi>=0?'+':'')+s.roi.toFixed(1)+'%':'—'}</div><div class="l">ROI</div></div>
+    <div class="stat"><div class="n ${s.avgClv!==null?(s.avgClv>=0?'pos':'neg'):''}">${s.avgClv!==null?(s.avgClv>=0?'+':'')+s.avgClv.toFixed(1)+'%':'—'}</div><div class="l">Avg CLV</div></div>
+  `;
+}
+
+function renderBreakdown(){
+  const types=['Favorite','Draw','Underdog','Other'];
+  const grid=document.getElementById('breakdownGrid');
+  const cards=types.map(type=>{
+    const list=betsCache.filter(b=>b.type===type);
+    if(list.length===0) return null;
+    const s=statsFor(list);
+    return `<div class="bkd-card">
+      <h3><span class="type-badge type-${type}">${type}</span></h3>
+      <div class="row"><span>Bets</span><b>${s.count}</b></div>
+      <div class="row"><span>Win rate</span><b>${s.settled>0?s.winRate.toFixed(0)+'%':'—'}</b></div>
+      <div class="row"><span>ROI</span><b class="${s.roi>=0?'pos':'neg'}">${s.totalStaked>0?(s.roi>=0?'+':'')+s.roi.toFixed(1)+'%':'—'}</b></div>
+      <div class="row"><span>Avg CLV</span><b class="${s.avgClv!==null?(s.avgClv>=0?'pos':'neg'):''}">${s.avgClv!==null?(s.avgClv>=0?'+':'')+s.avgClv.toFixed(1)+'%':'—'}</b></div>
+    </div>`;
+  }).filter(Boolean);
+  grid.innerHTML = cards.length ? cards.join('') : '<div class="empty" style="grid-column:1/-1;">Log bets with a type to see the breakdown here.</div>';
+}
+
+// ---------- init ----------
+(async function init(){
+  await loadBets();
+  renderLog();
+  renderFlatStakes();
+})();
+</script>
+</body>
+</html>
