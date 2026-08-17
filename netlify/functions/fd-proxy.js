@@ -5,7 +5,9 @@
 
 exports.handler = async function (event) {
   const path = event.queryStringParameters && event.queryStringParameters.path;
-  const token = event.headers['x-auth-token'] || event.headers['X-Auth-Token'];
+  const headerToken = event.headers['x-auth-token'] || event.headers['X-Auth-Token'];
+  const queryToken = event.queryStringParameters && event.queryStringParameters.token;
+  const token = headerToken || queryToken; // query token is for manual browser testing only
 
   const corsHeaders = {
     'Access-Control-Allow-Origin': '*',
@@ -24,7 +26,7 @@ exports.handler = async function (event) {
     return { statusCode: 400, headers: corsHeaders, body: JSON.stringify({ error: 'Missing "path" query parameter.' }) };
   }
   if (!token) {
-    return { statusCode: 400, headers: corsHeaders, body: JSON.stringify({ error: 'Missing X-Auth-Token header.' }) };
+    return { statusCode: 400, headers: corsHeaders, body: JSON.stringify({ error: 'Missing X-Auth-Token header (or token= query param for manual testing).' }) };
   }
 
   try {
